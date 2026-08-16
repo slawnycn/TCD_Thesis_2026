@@ -5,7 +5,8 @@ date: "2026-08-14"
 output: html_document
 ---
 
-```{r}
+```{r load libraries and data}
+
 rm(list = ls())
 
 library(MASS)
@@ -27,22 +28,20 @@ library(knitr)
 library(kableExtra)
 library(dplyr)
 
-#read in data 
+# read in data 
 data <- read.csv("TCD_rawdata_2026.csv", header = TRUE, sep = ",")
 summary(data)
 
 ```
 
-
 # clean data
-```{r clean data}
+```{r clean data and make cold and warm datasets}
 
 # remove extra column titled "X" 
 data <- data %>%
   dplyr::select(-X)
-View(data)
 
-# make categorical as factor and numeric as numeric
+# make categorical variables as factors and numeric variables as numeric
 data$treatment <- as.factor(data$treatment)
 
 data$Inf_Y_or_N <- as.factor(data$Inf_Y_or_N)
@@ -58,7 +57,7 @@ data$spores_per_animal <- as.numeric(data$spores_per_animal)
 # rounding spores per animal to integer
 data$spores_per_animal <- round(data$spores_per_animal)
 
-# removing the negative controls from the data set
+# removing the negative controls from the data set (were all uninfected)
 dat_inf <- subset(
   data,
   !treatment %in% c("NC14", "NC15", "NC16"))
@@ -76,14 +75,14 @@ dat_inf_clean <- dat_inf_clean %>%
 
 View(dat_inf_clean)
 
-# making a data set with just T1-6 (cold)
+# making a data set with just T1-6 (cold data)
 data_cold <- dat_inf_clean %>%
   filter(treatment %in% c("T1", "T2", "T3", "T4", "T5", "T6")) %>%
   mutate(
     evolved = ifelse(treatment %in% c("T1", "T2", "T3"), 1, 0)
   )
 
-# making a data set with just T8-13 (warm)
+# making a data set with just T8-13 (warm data)
 data_warm <- dat_inf_clean %>%
   filter(treatment %in% c("T8", "T9", "T10", "T11", "T12", "T13")) %>%
   mutate(
@@ -92,11 +91,10 @@ data_warm <- dat_inf_clean %>%
 
 ```
 
+# Cold data (14C-20C) infection prevalence analysis
+```{r cold data inf prev}
 
-# Cold data (14C-20C) infection status analysis
-```{r cold data inf status}
-
-# Binomial GLMM because infection status is a binary response (0/1)
+# Binomial GLMM because infection prevalence is a binary response (0/1)
 # treatment as a fixed effect
 # bath number as a random effect 
 modelcoldinf <- glmmTMB (Inf_1_or_0 ~ treatment + (1|bath_number), data = data_cold, family = binomial)
@@ -104,11 +102,11 @@ modelcoldinf <- glmmTMB (Inf_1_or_0 ~ treatment + (1|bath_number), data = data_c
 summary(modelcoldinf)
 
 anova_tablecoldinf <- Anova(modelcoldinf, type = "II", test.statistic = "Chisq")
-anova_tablecoldinf # p = 0.001518 = highly sig
+anova_tablecoldinf # p = 0.001518 = significant
 
 emmeans_inf_cold <- emmeans(modelcoldinf, pairwise ~ treatment, adjust = "BH")
 emmeans_inf_cold
-# shows pairwise comparisons
+# shows pairwise comparisons between all treatments
 
 letters_inf <- cld(
   emmeans_inf_cold,
@@ -118,12 +116,12 @@ letters_inf <- cld(
 )
 
 letters_inf
-# diff letters = has sig differences
+# diff letters = has significant differences
 
 ```
 
-# custom contrasts showing average difference in inf status btw T1-3 and T4-6
-```{r specifying T1-3 vs T4-6}
+# custom contrasts showing the average difference in infection prevalence between T1-3 and T4-6
+```{r planned contrasts cold inf prev}
 
 # Estimated marginal means
 emm_coldinf <- emmeans(modelcoldinf, ~ treatment)
@@ -138,10 +136,10 @@ planned_contrasts_inf <- contrast(
 )
 
 summary(planned_contrasts_inf)
-# sig differences btw T1-3 and T4-6 (p value < 0.0001)
+# significant differences between T1-3 and T4-6 (p value < 0.0001)
 
 ```
-## Table of cold inf pairwise comparisons and planned contrasts 
+## Table of cold inf prev pairwise comparisons and planned contrasts 
 ```{r cold data infection status contrasts appendix, echo=FALSE, message=FALSE, warning=FALSE}
 
 # 1. Convert both contrast objects to data frames
@@ -190,11 +188,11 @@ knitr::kable(cold_inf_contrasts_df,
 # Cold data (14C-20C) spore burden analysis from day 26 onwards
 ```{r cold data spore burden }
 
-# first filter so only data from day 26 onwards are included
+# first filter data so that only data from day 26 onwards are included
 data_cold_26 <- data_cold %>%
   filter(days_since_exp_start >= 26)
 
-# Negative binomial GLMM because spore burden are count data and need to account for overdispersion
+# Negative binomial GLMM because spore burden (spores per animal) are count data and we need to account for overdispersion (relative to a poisson model)
 # treatment as a fixed effect
 # bath number as a random effect 
 modelcoldburd <- glmmTMB(spores_per_animal~ treatment + (1|bath_number), data = data_cold_26, family = nbinom2(link = "log"))
@@ -203,7 +201,7 @@ summary(modelcoldburd)
 # several sig results
 
 anova_tablecoldburd <- Anova(modelcoldburd, type = "II", test.statistic = "Chisq")
-anova_tablecoldburd # p = 0.000997 = highly sig
+anova_tablecoldburd # p = 0.000997 = highly significant
 
 emmeans_burden_cold <- emmeans(modelcoldburd, pairwise ~ treatment, adjust = "BH")
 emmeans_burden_cold
@@ -218,8 +216,8 @@ letters_burden
 
 ```
 
-# custom contrasts showing average difference in spore burden btw T1-3 and T4-6
-```{r specifying T1-3 vs T4-6}
+# custom contrasts showing the average difference in spore burden between T1-3 and T4-6
+```{r planned contrasts cold spore burden}
 
 # Estimated marginal means
 emm_burden_cold <- emmeans(modelcoldburd, ~ treatment)
@@ -234,9 +232,10 @@ planned_contrasts_burden <- contrast(
 )
 
 summary(planned_contrasts_burden) # sig results p = 0.0003
+
 ```
 
-## Table of cold burden pairwise comparisons and planned contrasts 
+## Table of cold spore burden pairwise comparisons and planned contrasts 
 ```{r cold data spore burden contrasts appendix, echo=FALSE, message=FALSE, warning=FALSE}
 
 # 1. Convert both contrast objects to data frames
@@ -283,16 +282,16 @@ knitr::kable(cold_burd_contrasts_df,
 ```
 
 
-# Warm data (20-23C) inf status analysis 
-```{r warm data inf status}
+# Warm data (20-23C) inf prev analysis 
+```{r warm data inf prev}
 
-# now with data from treatments T8-13
+# now same process but with warm data from treatments T8-13
 modelwarminf <- glmmTMB(Inf_1_or_0 ~ treatment + (1|bath_number), data = data_warm, family = binomial)
 
 summary(modelwarminf)
 
 anova_tablewarminf <- Anova(modelwarminf, type = "II", test.statistic = "Chisq")
-anova_tablewarminf # p = 0.8011 not sig
+anova_tablewarminf # p = 0.9791 not significant
 
 emmeans_inf_warm <- emmeans(modelwarminf, pairwise ~ treatment, adjust = "BH")
 emmeans_inf_warm
@@ -304,12 +303,12 @@ letters_inf_w <- cld(
   alpha = 0.05
 )
 
-letters_inf_w # all the same letter (bc not sig)
+letters_inf_w # all the same letter (no significant differences)
 
 ```
 
-# custom contrasts showing average difference in inf status btw T8-10 and T11-13
-```{r warm planned contrasts inf status}
+# custom contrasts showing the average difference in infection prevalence between T8-10 and T11-13
+```{r warm planned contrasts inf prev}
 
 # Estimated marginal means
 emmeans_inf_warm <- emmeans(modelwarminf, ~ treatment)
@@ -393,39 +392,43 @@ knitr::kable(
 
 ```
 
-#Warm data (20-23C) spore burden analysis from day 26 onwards
+# Warm data (20-23C) spore burden analysis from day 26 onwards
 ```{r warm data spore burden}
 
+# first filter data so that only data from day 26 onwards are included
 data_warm_26 <- data_warm %>%
   filter(days_since_exp_start >= 26)
 
+# Negative binomial GLMM because spore burden (spores per animal) are count data and we need to account for overdispersion (relative to a poisson model)
+# treatment as a fixed effect
+# bath number as a random effect 
 modelwarmburd <- glmmTMB(
   spores_per_animal ~ treatment + (1|bath_number), data = data_warm_26, family = nbinom2(link = "log"))
 
 summary(modelwarmburd)
 
 anova_tablewarmburd <- Anova(modelwarmburd, type = "II", test.statistic = "Chisq")
-anova_tablewarmburd # p > 0.05 = not sig
+anova_tablewarmburd # p > 0.05 = not significant
 
 emmeans_burden_warm <- emmeans(modelwarmburd, pairwise ~ treatment, adjust = "BH")
-emmeans_burden_warm # not sig differences
+emmeans_burden_warm # no significant differences
 
 letters_burden_w <- cld(emmeans_burden_warm$emmeans,
                          adjust = "BH",
                          Letters = letters,
                          alpha = 0.05)
 
-letters_burden_w # all same letter (no sig differences)
+letters_burden_w # all same letter (no significant differences)
+
 ```
 
-
-# custom contrasts showing average difference in spore burden btw T1-3 and T4-6
-```{r}
+# custom contrasts showing the average difference in spore burden between T8-10 and T11-13
+```{r warm planned contrasts spore burden}
 
 # Estimated marginal means
 emmeans_burden_warm <- emmeans(modelwarmburd, ~ treatment)
 
-# Planned contrast
+# Planned contrasts
 planned_contrasts_burden_w <- contrast(
   emmeans_burden_warm,
   method = list(
@@ -434,7 +437,7 @@ planned_contrasts_burden_w <- contrast(
   adjust = "none"
 )
 
-summary(planned_contrasts_burden_w) # not sig p = 0.9061
+summary(planned_contrasts_burden_w) # p = 0.9061, not significant
 
 ```
 
@@ -490,7 +493,7 @@ knitr::kable(warm_burd_contrasts_df,
 
 ### BAR PLOTS 
 
-# cold data inf status with NEW AND SWAPPED LABELS (T4 and T6 swapped)
+# cold data inf status with new treatment labels to match Table 1 in thesis (T4 and T6 swapped)
 ```{r cold data inf bar plot}
 
 #========================
@@ -502,9 +505,12 @@ modelcoldinf
 # EMMEANS + LETTERS
 #========================
 letters_df <- as.data.frame(letters_inf)[, c("treatment", ".group")]
+
 #========================
 # OBSERVED PROPORTIONS
 #========================
+
+# Ensure treatment is ordered correctly - need to reorder based on Table 1 in thesis (temperature shifts)
 data_cold$treatment <- factor(
   data_cold$treatment,
   levels = c("T1", "T2", "T3", "T6", "T5", "T4")
@@ -610,15 +616,16 @@ plot_inf <- ggplot(ci_data, aes(x = treatment, y = mean_inf)) +
 # SHOW PLOT
 #========================
 plot_inf
-# should now be comparing T1 and T4, T2 and T5, T3 and T6 (see x-axis labels)
+# should now be comparing bars 1 and 4, 2 and 5, 3 and 6
+
 ```
 
-# cold data spore burden with NEW AND SWAPPED LABELS (T4 and T6 swapped)
+# cold data spore burden with new treatment labels to match Table 1 in thesis (T4 and T6 swapped)
 ```{r cold spore burden plot}
 
 letters_df_burd <- as.data.frame(letters_burden)[, c("treatment", ".group")]
 
-# Ensure treatment is ordered correctly
+# Ensure treatment is ordered correctly - need to reorder based on Table 1 in thesis (temperature shifts)
 data_cold_26$treatment <- factor(
   data_cold_26$treatment,
   levels = c("T1","T2","T3","T6","T5","T4"))
@@ -715,25 +722,26 @@ OCBar_burd <- ggplot(summary_all_sb, aes(x = treatment, y = mean_OC)) +
 
 # Plot
 OCBar_burd
-# should now be comparing T1 and T4, T2 and T5, T3 and T6 (see x-axis labels)
+# should now be comparing bars 1 and 4, 2 and 5, 3 and 6
+
 ```
 
 # NEW WARM DATA PLOTS
 
-# Warm data inf status plot with new and swapped labels (the new T8 is what was T11, the new T9 is what was T12, the new T10 is what was T13, the new T11 is what was T10, the new T12 is what was T9, the new T13 is what was T8)
+# Warm data inf status plot with new and swapped treatment labels to match Table 1 in thesis (the new T8 is what was T11, the new T9 is what was T12, the new T10 is what was T13, the new T11 is what was T10, the new T12 is what was T9, the new T13 is what was T8)
 ```{r warm inf status plot}
 
 #========================
 # MODEL
 #======================== 
 modelwarminf
-
 #========================
+
 # EMMEANS + LETTERS
 #========================
 letters_df_w <- as.data.frame(letters_inf_w)[, c("treatment", ".group")]
 
-# Rename treatments in letters
+# Rename treatments in letters based on Table 1 in thesis (temperature shifts)
 letters_df_w$treatment <- dplyr::case_when(
   letters_df_w$treatment == "T11" ~ "T8",
   letters_df_w$treatment == "T12" ~ "T9",
@@ -744,7 +752,7 @@ letters_df_w$treatment <- dplyr::case_when(
   TRUE ~ as.character(letters_df_w$treatment)
 )
 
-# Rename treatments in data
+# Rename treatments in data based on Table 1 in thesis (temperature shifts)
 data_warm$treatment_new <- dplyr::case_when(
   data_warm$treatment == "T11" ~ "T8",
   data_warm$treatment == "T12" ~ "T9",
@@ -892,7 +900,7 @@ plot_inf_w
 ```
 
 
-# New warm spore burden plot with swapped and new labels
+# New warm spore burden plot with new and swapped treamtent labels to match Table 1 in thesis 
 ```{r warm spore burden plot}
 
 # Rename treatments according to new labels
@@ -1021,7 +1029,8 @@ OCBar_burd_w <- ggplot(
 
 # Plot
 OCBar_burd_w
+# see new x-labels for comparisons
 
 ```
 
-
+### end of code
