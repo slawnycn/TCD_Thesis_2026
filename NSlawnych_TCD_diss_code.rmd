@@ -1,5 +1,5 @@
 ---
-title: "TCD thesis code with raw data"
+title: "TCD thesis code with raw data 2026"
 author: "Natasha Slawnych"
 date: "2026-08-14"
 output: html_document
@@ -34,8 +34,8 @@ summary(data)
 
 ```
 
-# clean data
-```{r clean data and make cold and warm datasets}
+# clean data and make separate cold and warm data sets
+```{r clean data}
 
 # remove extra column titled "X" 
 data <- data %>%
@@ -70,6 +70,7 @@ dat_inf_clean <- dat_inf %>%
 summary(dat_inf_clean)
 
 # Removing replicates 16-32 from treatment 10 (ID 318-332 plus 457 and 458)
+# we could only infect the first 15 replicates of this group because the spore concentration was very low
 dat_inf_clean <- dat_inf_clean %>%
   dplyr::filter(!(ID %in% c(318:332, 457, 458)))
 
@@ -116,7 +117,7 @@ letters_inf <- cld(
 )
 
 letters_inf
-# diff letters = has significant differences
+# different letters indicate significant differences
 
 ```
 
@@ -186,7 +187,7 @@ knitr::kable(cold_inf_contrasts_df,
 ```
 
 # Cold data (14C-20C) spore burden analysis from day 26 onwards
-```{r cold data spore burden }
+```{r cold data spore burden}
 
 # first filter data so that only data from day 26 onwards are included
 data_cold_26 <- data_cold %>%
@@ -198,14 +199,14 @@ data_cold_26 <- data_cold %>%
 modelcoldburd <- glmmTMB(spores_per_animal~ treatment + (1|bath_number), data = data_cold_26, family = nbinom2(link = "log"))
 
 summary(modelcoldburd)
-# several sig results
+# several significant results
 
 anova_tablecoldburd <- Anova(modelcoldburd, type = "II", test.statistic = "Chisq")
 anova_tablecoldburd # p = 0.000997 = highly significant
 
 emmeans_burden_cold <- emmeans(modelcoldburd, pairwise ~ treatment, adjust = "BH")
 emmeans_burden_cold
-# there are no sign differences in any combo of interest - but T1 vs T6 is nearly sig (p = 0.0614)
+# shows pairwise comparisons between all treatments
 
 letters_burden <- cld(emmeans_burden_cold$emmeans,
                          adjust = "BH",
@@ -213,6 +214,7 @@ letters_burden <- cld(emmeans_burden_cold$emmeans,
                          alpha = 0.05)
 
 letters_burden
+# different letters indicate significant differences
 
 ```
 
@@ -222,7 +224,7 @@ letters_burden
 # Estimated marginal means
 emm_burden_cold <- emmeans(modelcoldburd, ~ treatment)
 
-# Planned contrast
+# Planned contrasts
 planned_contrasts_burden <- contrast(
   emm_burden_cold,
   method = list(
@@ -231,7 +233,7 @@ planned_contrasts_burden <- contrast(
   adjust = "none"
 )
 
-summary(planned_contrasts_burden) # sig results p = 0.0003
+summary(planned_contrasts_burden) # significant results p = 0.0003
 
 ```
 
@@ -285,7 +287,7 @@ knitr::kable(cold_burd_contrasts_df,
 # Warm data (20-23C) inf prev analysis 
 ```{r warm data inf prev}
 
-# now same process but with warm data from treatments T8-13
+# same steps as cold data but now with warm data from treatments T8-13
 modelwarminf <- glmmTMB(Inf_1_or_0 ~ treatment + (1|bath_number), data = data_warm, family = binomial)
 
 summary(modelwarminf)
@@ -295,6 +297,7 @@ anova_tablewarminf # p = 0.9791 not significant
 
 emmeans_inf_warm <- emmeans(modelwarminf, pairwise ~ treatment, adjust = "BH")
 emmeans_inf_warm
+# no pairwise comparisons are significant
 
 letters_inf_w <- cld(
   emmeans_inf_warm,
@@ -303,7 +306,8 @@ letters_inf_w <- cld(
   alpha = 0.05
 )
 
-letters_inf_w # all the same letter (no significant differences)
+letters_inf_w
+# all the same letter (no significant differences)
 
 ```
 
@@ -323,7 +327,7 @@ planned_contrasts_inf_w <- contrast(
 )
 
 summary(planned_contrasts_inf_w)
-# not sig (p = 0.9993)
+# not significant (p = 0.9993)
 
 ```
 ## Table of warm inf pairwise comparisons and planned contrasts 
@@ -437,7 +441,7 @@ planned_contrasts_burden_w <- contrast(
   adjust = "none"
 )
 
-summary(planned_contrasts_burden_w) # p = 0.9061, not significant
+summary(planned_contrasts_burden_w) # p = 0.9061 = not significant
 
 ```
 
@@ -491,7 +495,7 @@ knitr::kable(warm_burd_contrasts_df,
 ```
 
 
-### BAR PLOTS 
+### Bar plots of all four models
 
 # cold data inf status with new treatment labels to match Table 1 in thesis (T4 and T6 swapped)
 ```{r cold data inf bar plot}
@@ -500,12 +504,10 @@ knitr::kable(warm_burd_contrasts_df,
 # MODEL
 #========================
 modelcoldinf
-
 #========================
 # EMMEANS + LETTERS
 #========================
 letters_df <- as.data.frame(letters_inf)[, c("treatment", ".group")]
-
 #========================
 # OBSERVED PROPORTIONS
 #========================
@@ -616,7 +618,7 @@ plot_inf <- ggplot(ci_data, aes(x = treatment, y = mean_inf)) +
 # SHOW PLOT
 #========================
 plot_inf
-# should now be comparing bars 1 and 4, 2 and 5, 3 and 6
+# should now be comparing bars 1 and 4, 2 and 5, 3 and 6 (reordered based on temperature shift conditions)
 
 ```
 
@@ -722,11 +724,11 @@ OCBar_burd <- ggplot(summary_all_sb, aes(x = treatment, y = mean_OC)) +
 
 # Plot
 OCBar_burd
-# should now be comparing bars 1 and 4, 2 and 5, 3 and 6
+# should now be comparing bars 1 and 4, 2 and 5, 3 and 6 (reordered based on temperature shift conditions)
 
 ```
 
-# NEW WARM DATA PLOTS
+# Warm data bar plots
 
 # Warm data inf status plot with new and swapped treatment labels to match Table 1 in thesis (the new T8 is what was T11, the new T9 is what was T12, the new T10 is what was T13, the new T11 is what was T10, the new T12 is what was T9, the new T13 is what was T8)
 ```{r warm inf status plot}
@@ -736,7 +738,6 @@ OCBar_burd
 #======================== 
 modelwarminf
 #========================
-
 # EMMEANS + LETTERS
 #========================
 letters_df_w <- as.data.frame(letters_inf_w)[, c("treatment", ".group")]
@@ -895,7 +896,7 @@ plot_inf_w <- ggplot(
 # SHOW PLOT
 #========================
 plot_inf_w
-# see new x-labels for comparisons
+# see new x-labels for comparisons (based on treatment shift conditions)
 
 ```
 
